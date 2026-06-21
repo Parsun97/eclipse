@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ECLIPSE — The Last Day</title>
+<style>
+  :root{
+    --void:#070912;
+    --dusk:#0c1530;
+    --dusk2:#162048;
+    --gold:#e8b65a;
+    --gold-soft:#f4d99a;
+    --ember:#d97a3f;
+    --ash:#8b96b8;
+    --ash-dim:#4a5274;
+    --line:rgba(232,182,90,0.18);
+    --serif:'Iowan Old Style','Palatino Linotype',Georgia,serif;
+    --mono:'Courier New',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{
+    width:100%;height:100%;overflow:hidden;background:var(--void);
+    font-family:var(--serif);color:var(--ash);
+    -webkit-font-smoothing:antialiased;
+  }
+  #app{position:relative;width:100vw;height:100vh;}
+  canvas{position:absolute;top:0;left:0;display:block;}
+  #scene{z-index:1;}
+  #fx{z-index:2;pointer-events:none;}
+
+  /* ---------- HUD ---------- */
+  #hud{
+    position:absolute;top:0;left:0;width:100%;height:100%;
+    z-index:5;pointer-events:none;
+    display:flex;flex-direction:column;justify-content:space-between;
+    padding:clamp(14px,3vw,34px);
+  }
+  .hud-top{display:flex;justify-content:space-between;align-items:flex-start;}
+  .day-counter{
+    font-family:var(--serif);letter-spacing:0.12em;text-transform:uppercase;
+    font-size:clamp(11px,1.4vw,13px);color:var(--ash);opacity:0.85;
+  }
+  .day-counter b{
+    display:block;font-size:clamp(26px,4vw,40px);color:var(--gold-soft);
+    letter-spacing:0.02em;font-weight:400;text-shadow:0 0 18px rgba(232,182,90,0.35);
+  }
+  .light-meter{width:clamp(140px,22vw,260px);}
+  .light-meter .label{font-size:11px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.7;margin-bottom:6px;text-align:right;}
+  .meter-track{
+    height:6px;border-radius:4px;background:rgba(255,255,255,0.06);
+    border:1px solid var(--line);overflow:hidden;
+  }
+  .meter-fill{
+    height:100%;border-radius:4px;
+    background:linear-gradient(90deg,var(--ember),var(--gold),var(--gold-soft));
+    transition:width 0.6s cubic-bezier(.2,.8,.2,1);
+    box-shadow:0 0 12px rgba(232,182,90,0.6);
+  }
+  .hud-bottom{display:flex;justify-content:space-between;align-items:flex-end;}
+  .hint{
+    font-size:clamp(11px,1.6vw,14px);letter-spacing:0.03em;color:var(--ash);
+    opacity:0.75;max-width:46ch;line-height:1.5;font-style:italic;
+  }
+  .controls-hint{display:flex;gap:10px;pointer-events:auto;}
+  .icon-btn{
+    width:42px;height:42px;border-radius:50%;
+    border:1px solid var(--line);background:rgba(7,9,18,0.55);
+    color:var(--gold-soft);font-size:16px;display:flex;align-items:center;justify-content:center;
+    cursor:pointer;backdrop-filter:blur(6px);transition:all .25s ease;
+  }
+  .icon-btn:hover{background:rgba(232,182,90,0.12);transform:translateY(-2px);}
+  .icon-btn:focus-visible{outline:2px solid var(--gold-soft);outline-offset:2px;}
+
+  /* ---------- Companion (Ada) ---------- */
+  #companion{
+    position:absolute;z-index:6;left:50%;bottom:clamp(86px,12vh,120px);
+    transform:translateX(-50%);width:min(560px,88vw);
+    pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:8px;
+  }
+  .ada-orb{
+    width:30px;height:30px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #fff7e0, var(--gold) 45%, var(--ember) 100%);
+    box-shadow:0 0 22px 6px rgba(232,182,90,0.55);
+    animation:ada-pulse 2.6s ease-in-out infinite;
+  }
+  @keyframes ada-pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.18);}}
+  .ada-bubble{
+    pointer-events:auto;background:rgba(8,11,22,0.78);border:1px solid var(--line);
+    border-radius:14px;padding:14px 18px;backdrop-filter:blur(10px);
+    font-size:clamp(13px,1.7vw,15px);line-height:1.55;color:var(--gold-soft);
+    max-width:100%;text-align:center;opacity:0;transform:translateY(8px);
+    transition:opacity .5s ease, transform .5s ease;max-height:0;overflow:hidden;
+  }
+  .ada-bubble.show{opacity:1;transform:translateY(0);max-height:220px;padding:14px 18px;}
+  .ada-bubble .ada-name{display:block;font-size:10px;letter-spacing:0.18em;text-transform:uppercase;color:var(--ember);margin-bottom:6px;}
+  .ada-actions{display:flex;gap:8px;justify-content:center;margin-top:10px;}
+  .ada-btn{
+    pointer-events:auto;font-family:var(--serif);font-size:12px;letter-spacing:0.04em;
+    background:transparent;border:1px solid var(--line);color:var(--ash);
+    padding:6px 12px;border-radius:20px;cursor:pointer;transition:all .2s ease;
+  }
+  .ada-btn:hover{border-color:var(--gold);color:var(--gold-soft);}
+
+  /* ---------- Panels (overlays) ---------- */
+  .panel{
+    position:absolute;inset:0;z-index:20;display:none;
+    align-items:center;justify-content:center;
+    background:rgba(4,5,11,0.86);backdrop-filter:blur(6px);
+    animation:fadein .5s ease;
+  }
+  .panel.active{display:flex;}
+  @keyframes fadein{from{opacity:0;}to{opacity:1;}}
+  .panel-card{
+    width:min(620px,92vw);max-height:86vh;overflow:auto;
+    border:1px solid var(--line);border-radius:18px;
+    background:linear-gradient(160deg, rgba(15,20,42,0.92), rgba(7,9,18,0.95));
+    padding:clamp(24px,4vw,44px);position:relative;
+    box-shadow:0 30px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(232,182,90,0.06);
+  }
+  .panel-card h1,.panel-card h2{
+    font-weight:400;color:var(--gold-soft);letter-spacing:0.02em;
+    text-shadow:0 0 24px rgba(232,182,90,0.25);
+  }
+  .panel-card h1{font-size:clamp(30px,5vw,46px);margin-bottom:6px;}
+  .panel-card h2{font-size:clamp(20px,3vw,26px);margin-bottom:14px;}
+  .panel-card .sub{font-size:13px;letter-spacing:0.16em;text-transform:uppercase;color:var(--ash-dim);margin-bottom:26px;}
+  .panel-card p{line-height:1.7;font-size:15px;color:var(--ash);margin-bottom:14px;}
+  .close-x{
+    position:absolute;top:16px;right:18px;background:none;border:none;color:var(--ash);
+    font-size:20px;cursor:pointer;width:34px;height:34px;border-radius:50%;
+  }
+  .close-x:hover{color:var(--gold-soft);background:rgba(255,255,255,0.05);}
+  .menu-btn{
+    display:block;width:100%;text-align:left;font-family:var(--serif);
+    background:rgba(255,255,255,0.02);border:1px solid var(--line);color:var(--gold-soft);
+    font-size:16px;padding:14px 18px;border-radius:10px;margin-bottom:10px;cursor:pointer;
+    letter-spacing:0.02em;transition:all .2s ease;
+  }
+  .menu-btn:hover{background:rgba(232,182,90,0.1);transform:translateX(4px);}
+  .menu-btn small{display:block;color:var(--ash-dim);font-size:11px;margin-top:3px;letter-spacing:0.06em;text-transform:none;font-style:italic;}
+
+  /* cipher puzzle */
+  .cipher-block{
+    font-family:var(--mono);background:rgba(0,0,0,0.35);border:1px solid var(--line);
+    border-radius:10px;padding:18px;letter-spacing:0.18em;font-size:clamp(14px,2.2vw,19px);
+    color:var(--ember);text-align:center;margin-bottom:18px;word-break:break-all;
+    box-shadow:inset 0 0 30px rgba(0,0,0,0.5);
+  }
+  .wheel-row{display:flex;gap:10px;justify-content:center;margin-bottom:18px;flex-wrap:wrap;}
+  .wheel{
+    width:54px;height:54px;border-radius:50%;border:1px solid var(--line);
+    background:radial-gradient(circle at 30% 30%,#1c2440,#0a0e1c);
+    color:var(--gold-soft);font-family:var(--mono);font-size:20px;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;
+    transition:all .2s ease;
+  }
+  .wheel:hover{box-shadow:0 0 14px rgba(232,182,90,0.4);}
+  #cipher-input{
+    width:100%;background:rgba(255,255,255,0.03);border:1px solid var(--line);border-radius:8px;
+    color:var(--gold-soft);font-family:var(--mono);font-size:16px;letter-spacing:0.1em;
+    padding:12px 14px;text-align:center;text-transform:uppercase;margin-bottom:14px;
+  }
+  #cipher-input:focus{outline:none;border-color:var(--gold);}
+  .cipher-feedback{min-height:22px;text-align:center;font-size:13px;letter-spacing:0.05em;margin-bottom:14px;}
+  .cipher-feedback.bad{color:var(--ember);}
+  .cipher-feedback.good{color:var(--gold-soft);}
+  .primary-btn{
+    width:100%;background:linear-gradient(135deg,var(--gold),var(--ember));border:none;
+    color:#1a1306;font-family:var(--serif);font-weight:600;font-size:15px;letter-spacing:0.05em;
+    padding:13px;border-radius:10px;cursor:pointer;transition:all .2s ease;
+  }
+  .primary-btn:hover{filter:brightness(1.1);transform:translateY(-1px);}
+  .ghost-btn{
+    width:100%;background:transparent;border:1px solid var(--line);color:var(--ash);
+    font-family:var(--serif);font-size:13px;padding:10px;border-radius:10px;cursor:pointer;margin-top:8px;
+  }
+  .ghost-btn:hover{color:var(--gold-soft);border-color:var(--gold);}
+
+  /* memory fragment */
+  .frag-text{
+    font-family:var(--serif);font-style:italic;font-size:clamp(16px,2.4vw,20px);
+    line-height:1.8;color:var(--gold-soft);text-align:center;padding:10px 0 4px;
+  }
+
+  /* achievements toast */
+  #toast{
+    position:absolute;top:18px;left:50%;transform:translate(-50%,-140%);z-index:30;
+    background:rgba(8,11,22,0.9);border:1px solid var(--gold);border-radius:10px;
+    padding:10px 20px;font-size:13px;color:var(--gold-soft);letter-spacing:0.05em;
+    transition:transform .5s cubic-bezier(.2,.9,.2,1);white-space:nowrap;
+  }
+  #toast.show{transform:translate(-50%,0);}
+
+  /* accessibility */
+  body.access-mode .ada-bubble, body.access-mode .panel-card p, body.access-mode .hint{
+    font-size:120%;
+  }
+  body.access-mode{--ash:#cfd6ee;--ash-dim:#8b96b8;}
+  body.reduce-motion *{animation-duration:0.001ms !important;transition-duration:0.05s !important;}
+
+  ::selection{background:var(--gold);color:#1a1306;}
+  ::-webkit-scrollbar{width:8px;}
+  ::-webkit-scrollbar-thumb{background:var(--ash-dim);border-radius:4px;}
+
+  @media (max-width:560px){
+    .hud-bottom{flex-direction:column;align-items:flex-start;gap:10px;}
+    .controls-hint{align-self:flex-end;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="scene"></canvas>
+  <canvas id="fx"></canvas>
+
+  <div id="toast"></div>
+
+  <div id="hud">
+    <div class="hud-top">
+      <div class="day-counter">Days of Light Remaining<b id="dayNum">7</b></div>
+      <div class="light-meter">
+        <div class="label">Light</div>
+        <div class="meter-track"><div class="meter-fill" id="lightFill" style="width:100%"></div></div>
+      </div>
+    </div>
+    <div class="hud-bottom">
+      <div class="hint" id="hintText">The sun sets for the last time. Move with ← → or A / D. Walk into the gold to gather light.</div>
+      <div class="controls-hint">
+        <button class="icon-btn" id="btnAda" title="Ask Ada" aria-label="Ask companion Ada">✦</button>
+        <button class="icon-btn" id="btnAccess" title="Accessibility mode" aria-label="Toggle accessibility mode">◐</button>
+        <button class="icon-btn" id="btnMenu" title="Menu" aria-label="Open menu">☰</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="companion">
+    <div class="ada-orb" id="adaOrb"></div>
+    <div class="ada-bubble" id="adaBubble">
+      <span class="ada-name">Ada</span>
+      <span id="adaText"></span>
+      <div class="ada-actions" id="adaActions"></div>
+    </div>
+  </div>
+
+  <!-- TITLE -->
+  <div class="panel active" id="panel-title">
+    <div class="panel-card" style="text-align:center;">
+      <div class="sub">A Solstice Story</div>
+      <h1>ECLIPSE</h1>
+      <p style="font-style:italic;color:var(--ash-dim);margin-bottom:30px;">the last day</p>
+      <p>Today the sun reaches its highest point — and then it will only fall. Seven days of light remain before the world goes dark forever. Somewhere in the dark, a machine still dreams of saving it.</p>
+      <button class="menu-btn" id="btnNewGame" style="text-align:center;">Begin the Last Day</button>
+      <button class="menu-btn" id="btnContinue" style="text-align:center;">Continue <small id="continueInfo">No saved light found</small></button>
+      <button class="menu-btn" id="btnAbout" style="text-align:center;">About this project</button>
+    </div>
+  </div>
+
+  <!-- MENU -->
+  <div class="panel" id="panel-menu">
+    <div class="panel-card">
+      <button class="close-x" data-close="panel-menu">✕</button>
+      <h2>Pause</h2>
+      <button class="menu-btn" id="btnResume">Resume</button>
+      <button class="menu-btn" id="btnSave">Save game <small>Stores your light in this browser</small></button>
+      <button class="menu-btn" id="btnAchievements">Achievements <small id="achCount">0 / 6 unlocked</small></button>
+      <button class="menu-btn" id="btnRestart">Restart from Day 1</button>
+    </div>
+  </div>
+
+  <!-- ABOUT -->
+  <div class="panel" id="panel-about">
+    <div class="panel-card">
+      <button class="close-x" data-close="panel-about">✕</button>
+      <h2>About</h2>
+      <p>ECLIPSE: The Last Day is a narrative puzzle adventure about the June solstice — the day the sun stands still before its light begins to wane. It draws on Alan Turing's work breaking the Enigma cipher: a machine built to find order inside something built to resist it.</p>
+      <p>Your companion, Ada, is named for Ada Lovelace. In the full production she is powered by the Gemini API, reasoning live about your progress and offering hints, encouragement, and grief in her own voice. In this build she runs on a local model of her personality so the game works instantly in your browser — see the panel at the very end for how to connect a real key.</p>
+      <p style="color:var(--ash-dim);font-size:13px;">Built with HTML5 Canvas · designed for keyboard, mouse, and touch · reduced-motion and accessible-text modes included.</p>
+    </div>
+  </div>
+
+  <!-- CIPHER -->
+  <div class="panel" id="panel-cipher">
+    <div class="panel-card">
+      <button class="close-x" data-close="panel-cipher">✕</button>
+      <div class="sub" id="cipherDay">Memory Chamber</div>
+      <h2 id="cipherTitle">The Bombe Asks a Question</h2>
+      <p id="cipherFlavor">A wheel of light turns in the dark. Find the word the dawn forgot.</p>
+      <div class="cipher-block" id="cipherCrypt">XLIWY ASRO</div>
+      <div class="wheel-row" id="wheelRow"></div>
+      <input id="cipher-input" placeholder="TYPE YOUR ANSWER" autocomplete="off" maxlength="20">
+      <div class="cipher-feedback" id="cipherFeedback"></div>
+      <button class="primary-btn" id="btnSubmitCipher">Decode</button>
+      <button class="ghost-btn" id="btnCipherHint">Ask Ada for a hint (−6% light)</button>
+    </div>
+  </div>
+
+  <!-- MEMORY FRAGMENT -->
+  <div class="panel" id="panel-memory">
+    <div class="panel-card" style="text-align:center;">
+      <button class="close-x" data-close="panel-memory">✕</button>
+      <div class="sub">Memory Fragment <span id="fragNum"></span></div>
+      <div class="frag-text" id="fragText"></div>
+      <button class="primary-btn" id="btnFragClose" style="margin-top:24px;">Carry it with you</button>
+    </div>
+  </div>
+
+  <!-- ENDING -->
+  <div class="panel" id="panel-end">
+    <div class="panel-card" style="text-align:center;">
+      <div class="sub">The Last Day Ends</div>
+      <h1 id="endTitle">The Light Remembers</h1>
+      <p id="endText"></p>
+      <button class="menu-btn" id="btnPlayAgain" style="text-align:center;">Begin again, on the longest day</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* =========================================================
+   ECLIPSE: THE LAST DAY
+   Single-file canvas implementation.
+   ========================================================= */
+
+const $ = (s)=>document.querySelector(s);
+const $all = (s)=>document.querySelectorAll(s);
+
+const sceneCv = $('#scene'), fxCv = $('#fx');
+const sctx = sceneCv.getContext('2d'), fctx = fxCv.getContext('2d');
+let W=0,H=0,DPR=Math.min(window.devicePixelRatio||1,2);
+
+function resize(){
+  W = window.innerWidth; H = window.innerHeight;
+  [sceneCv, fxCv].forEach(c=>{
+    c.width = W*DPR; c.height = H*DPR;
+    c.style.width = W+'px'; c.style.height = H+'px';
+    c.getContext('2d').setTransform(DPR,0,0,DPR,0,0);
+  });
+}
+window.addEventListener('resize', resize);
+resize();
+
+/* ---------------- STATE ---------------- */
+const TOTAL_DAYS = 7;
+const STORAGE_KEY = 'eclipse_save_v1';
+
+const State = {
+  day: 1,
+  light: 100,            // 0-100, health/energy
+  x: 0.18,                // normalized 0-1 ground position
+  fragmentsFound: 0,
+  totalFragments: TOTAL_DAYS,
+  ciphersSolved: 0,
+  achievements: new Set(),
+  ended: false,
+  accessMode: false,
+  reduceMotion: false,
+  levelOrbsCollected: {},
+};
+
+const FRAGMENTS = [
+"Before the machines learned to think, a boy learned to break unbreakable things.",
+"He said a code is only unbreakable until someone loves it enough to listen.",
+"The longest day of the year was the day they switched the machine on.",
+"Somewhere a bombe still turns, hunting a single true letter in a field of false ones.",
+"They never gave him the medal. They gave him a clock that ran backward instead.",
+"Every winter solstice since, someone has lit a candle and called it research.",
+"On the last day, the machine did not save the sun. It only kept the people company while it set."
+];
+
+const ACHIEVEMENTS = [
+  {id:'first_light', name:'First Light', desc:'Collect your first orb of daylight.'},
+  {id:'codebreaker', name:'Codebreaker', desc:'Solve your first Enigma cipher.'},
+  {id:'keeper', name:'Keeper of Memory', desc:'Recover three memory fragments.'},
+  {id:'all_memory', name:'The Whole Story', desc:'Recover every memory fragment.'},
+  {id:'no_darkness', name:'Unbroken', desc:'Finish a day without your light hitting zero.'},
+  {id:'solstice', name:'Solstice', desc:'Reach the seventh and final day.'}
+];
+
+/* ---------------- ENIGMA-STYLE CIPHER ---------------- */
+// simple Caesar/Atbash-family ciphers themed as "Enigma wheels"
+function caesarEncode(str, shift){
+  return str.toUpperCase().split('').map(ch=>{
+    if(ch===' ') return ' ';
+    const c = ch.charCodeAt(0);
+    if(c<65||c>90) return ch;
+    return String.fromCharCode(((c-65+shift+26)%26)+65);
+  }).join('');
+}
+function atbash(str){
+  return str.toUpperCase().split('').map(ch=>{
+    const c=ch.charCodeAt(0);
+    if(c<65||c>90) return ch;
+    return String.fromCharCode(90-(c-65));
+  }).join('');
+}
+
+const CIPHER_WORDS = ['DAWN','SOLSTICE','TURING','ENIGMA','LIGHT','BOMBE','HORIZON','SILENCE','ADA','EQUINOX'];
+
+function buildCipherForDay(day){
+  const word = CIPHER_WORDS[(day-1) % CIPHER_WORDS.length];
+  const shift = ((day*5)+3) % 25 + 1;
+  const useAtbash = day % 3 === 0;
+  const crypt = useAtbash ? atbash(word) : caesarEncode(word, shift);
+  return { plain: word, crypt, shift, useAtbash };
+}
+
+/* ---------------- AI COMPANION "ADA" (local simulation) ---------------- */
+/*
+  In production this calls the Gemini API:
+    POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent
+  See the integration notes at the very end of this file for a drop-in function.
+  Here we simulate Ada's reasoning locally so the game runs with zero setup.
+*/
+const AdaLines = {
+  greet: [
+    "I've counted every sunrise since they switched me on. This may be the last one.",
+    "Day {day}. The light is thinner than yesterday. I checked, twice.",
+    "I'm still here. That has to count for something."
+  ],
+  lowLight: [
+    "Your light is fading — walk toward the gold before the dark finishes that thought for you.",
+    "I can feel your light dimming from here. Find the glow. Quickly.",
+    "Careful. A person at zero light is just a shape the dark hasn't noticed yet."
+  ],
+  cipherHint: (c)=>{
+    if(c.useAtbash){
+      return `This wheel runs backward — A becomes Z, B becomes Y. Mirror each letter and you'll have it.`;
+    }
+    return `Each letter was pushed forward by ${c.shift}. Push it back the same amount and the dark gives the word back.`;
+  },
+  fragmentFound: [
+    "Oh. I remember this one.",
+    "Hold onto that. Memory is the only light that doesn't run out.",
+    "Someone wrote that down so it wouldn't disappear with the rest of him."
+  ],
+  daySummary: (light)=> light>60
+    ? "You kept more light than the day asked of you. That's not nothing."
+    : light>25
+    ? "We made it through. Barely. Tomorrow asks for less light and gives even less back."
+    : "That was close. I don't say that to frighten you. I say it because it's true.",
+  idle: [
+    "Solstice means 'sun stands still' — for one day it neither rises nor falls. Then it falls forever, this year.",
+    "He used to say a machine can't lie, it can only be wrong honestly. I've tried to be wrong honestly ever since.",
+    "I'm not afraid of the dark. I'm afraid of what happens to the dark once there's no one left to walk through it."
+  ]
+};
+function adaSay(text, actions){
+  const bubble = $('#adaBubble');
+  $('#adaText').textContent = text;
+  const actWrap = $('#adaActions');
+  actWrap.innerHTML='';
+  (actions||[]).forEach(a=>{
+    const b=document.createElement('button');
+    b.className='ada-btn'; b.textContent=a.label;
+    b.onclick=a.onClick;
+    actWrap.appendChild(b);
+  });
+  bubble.classList.add('show');
+  clearTimeout(adaSay._t);
+  if(!actions || actions.length===0){
+    adaSay._t = setTimeout(()=>bubble.classList.remove('show'), 6500);
+  }
+}
+function adaRandom(arr){return arr[Math.floor(Math.random()*arr.length)];}
+
+/* ---------------- PARTICLES / WEATHER ---------------- */
+let particles = [];
+function spawnAmbient(){
+  if(particles.length > 140) return;
+  particles.push({
+    x: Math.random()*W, y: H+10,
+    vx: (Math.random()-0.5)*0.15,
+    vy: -0.15-Math.random()*0.35,
+    r: Math.random()*2+0.6,
+    life: 1, decay: 0.0008+Math.random()*0.0012,
+    hue: Math.random()<0.7 ? 'gold':'ash'
+  });
+}
+function spawnBurst(x,y,color,count){
+  for(let i=0;i<count;i++){
+    particles.push({
+      x, y, vx:(Math.random()-0.5)*3, vy:(Math.random()-0.8)*3,
+      r: Math.random()*2.5+1, life:1, decay:0.012+Math.random()*0.01, hue:color
+    });
+  }
+}
+
+/* ---------------- LEVEL / ORBS ---------------- */
+let orbs = [];
+function generateOrbsForDay(day){
+  const count = Math.max(4, 9-day); // fewer orbs as days pass = harder
+  orbs = [];
+  for(let i=0;i<count;i++){
+    orbs.push({
+      x: 0.08 + Math.random()*0.84,
+      y: 0.55 + Math.random()*0.22,
+      r: 9, collected:false, t: Math.random()*Math.PI*2
+    });
+  }
+}
+let darkGate = { x: 0.92, triggered:false }; // walking here opens the cipher/memory room
+
+/* ---------------- PLAYER ---------------- */
+const player = { x:0.18, vx:0, facing:1, bob:0 };
+const keys = {};
+window.addEventListener('keydown', e=>{
+  const tag = (document.activeElement && document.activeElement.tagName) || '';
+  if(tag === 'INPUT' || tag === 'TEXTAREA') return; // let typing happen normally
+  keys[e.key.toLowerCase()]=true;
+  if(['arrowleft','arrowright','a','d',' '].includes(e.key.toLowerCase())) e.preventDefault();
+});
+window.addEventListener('keyup', e=> keys[e.key.toLowerCase()]=false);
+
+// touch controls: tap left/right half to move
+let touchDir = 0;
+fxCv.addEventListener('touchstart', e=>{
+  const t = e.touches[0];
+  touchDir = t.clientX < W/2 ? -1 : 1;
+}, {passive:true});
+fxCv.addEventListener('touchend', ()=> touchDir=0, {passive:true});
+
+/* ---------------- SUN / SKY (dynamic lighting) ---------------- */
+function sunHeightForDay(day){
+  // 1 = full high solstice sun, 0 = nearly gone
+  return Math.max(0.06, 1 - (day-1)/(TOTAL_DAYS-0.3));
+}
+
+function skyColors(day, dayLight /*0-1 progress through this day's light budget*/){
+  const h = sunHeightForDay(day);
+  const warmth = h*(0.6+0.4*dayLight);
+  const top = lerpColor([7,9,18],[15,22,55], h*0.7+0.2);
+  const mid = lerpColor([12,18,42],[230,150,70], warmth*0.55);
+  const horizon = lerpColor([20,26,58],[244,200,130], warmth);
+  return {top, mid, horizon, h};
+}
+function lerpColor(a,b,t){ t=Math.max(0,Math.min(1,t)); return a.map((v,i)=>Math.round(v+(b[i]-v)*t)); }
+function rgb(c){return `rgb(${c[0]},${c[1]},${c[2]})`;}
+
+/* ---------------- DRAW ---------------- */
+let frame=0;
+function drawScene(){
+  frame++;
+  sctx.clearRect(0,0,W,H);
+  const dayProgress = State.light/100;
+  const sky = skyColors(State.day, dayProgress);
+
+  // sky gradient
+  const g = sctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, rgb(sky.top));
+  g.addColorStop(0.55, rgb(sky.mid));
+  g.addColorStop(1, rgb(sky.horizon));
+  sctx.fillStyle = g;
+  sctx.fillRect(0,0,W,H);
+
+  // sun
+  const sunX = W*0.5 + Math.sin(frame*0.0006)*30;
+  const sunY = H*(0.92 - sky.h*0.68);
+  const sunR = 60 + sky.h*70;
+  const sg = sctx.createRadialGradient(sunX,sunY,0,sunX,sunY,sunR*2.4);
+  sg.addColorStop(0,'rgba(255,236,190,0.95)');
+  sg.addColorStop(0.3,'rgba(244,217,154,0.55)');
+  sg.addColorStop(1,'rgba(244,217,154,0)');
+  sctx.fillStyle=sg;
+  sctx.beginPath(); sctx.arc(sunX,sunY,sunR*2.4,0,Math.PI*2); sctx.fill();
+  sctx.fillStyle='rgba(255,247,224,0.92)';
+  sctx.beginPath(); sctx.arc(sunX,sunY,sunR*0.42,0,Math.PI*2); sctx.fill();
+
+  // distant mountains (silhouette layers)
+  drawHills(H*0.74, '#0c1226', 0.0003, 60);
+  drawHills(H*0.8, '#080b18', 0.0005, 90);
+
+  // ground
+  const gr = sctx.createLinearGradient(0,H*0.86,0,H);
+  gr.addColorStop(0, rgb(lerpColor([10,13,26],[40,28,16],sky.h*0.4)));
+  gr.addColorStop(1, '#04050a');
+  sctx.fillStyle=gr;
+  sctx.fillRect(0,H*0.86,W,H*0.14);
+
+  // dark gate / portal marker
+  const gateX = darkGate.x*W;
+  sctx.save();
+  const pulse = 0.5+0.5*Math.sin(frame*0.05);
+  sctx.fillStyle = `rgba(20,10,40,${0.6+0.2*pulse})`;
+  sctx.beginPath(); sctx.ellipse(gateX, H*0.78, 36, 70, 0, 0, Math.PI*2); sctx.fill();
+  sctx.strokeStyle = `rgba(232,182,90,${0.4+0.3*pulse})`;
+  sctx.lineWidth=2;
+  sctx.beginPath(); sctx.ellipse(gateX, H*0.78, 36, 70, 0, 0, Math.PI*2); sctx.stroke();
+  sctx.restore();
+
+  // orbs
+  orbs.forEach(o=>{
+    if(o.collected) return;
+    o.t += 0.05;
+    const ox = o.x*W, oy = (o.y + Math.sin(o.t)*0.012)*H;
+    const og = sctx.createRadialGradient(ox,oy,0,ox,oy,22);
+    og.addColorStop(0,'rgba(255,244,210,0.95)');
+    og.addColorStop(1,'rgba(232,182,90,0)');
+    sctx.fillStyle=og;
+    sctx.beginPath(); sctx.arc(ox,oy,22,0,Math.PI*2); sctx.fill();
+    sctx.fillStyle='#fff7e0';
+    sctx.beginPath(); sctx.arc(ox,oy,5,0,Math.PI*2); sctx.fill();
+  });
+
+  // player
+  drawPlayer();
+
+  // vignette tied to light level (low light = darker edges = urgency)
+  const vig = sctx.createRadialGradient(W/2,H/2,H*0.25,W/2,H/2,H*0.75);
+  const edgeAlpha = 0.55 + (1-dayProgress)*0.35;
+  vig.addColorStop(0,'rgba(0,0,0,0)');
+  vig.addColorStop(1,`rgba(0,0,0,${edgeAlpha})`);
+  sctx.fillStyle=vig;
+  sctx.fillRect(0,0,W,H);
+}
+
+function drawHills(baseY, color, speed, amp){
+  sctx.fillStyle=color;
+  sctx.beginPath();
+  sctx.moveTo(0,H);
+  for(let x=0;x<=W;x+=20){
+    const y = baseY + Math.sin(x*0.01 + frame*speed*10)*amp*0.15 + Math.sin(x*0.003)*amp;
+    sctx.lineTo(x,y);
+  }
+  sctx.lineTo(W,H); sctx.closePath(); sctx.fill();
+}
+
+function drawPlayer(){
+  const px = player.x*W;
+  const py = H*0.82;
+  player.bob = Math.sin(frame*0.15)* (Math.abs(player.vx)>0.0008?3:1);
+  sctx.save();
+  sctx.translate(px, py+player.bob);
+  // glow proportional to light
+  const glowR = 18 + (State.light/100)*16;
+  const pg = sctx.createRadialGradient(0,-14,0,0,-14,glowR);
+  pg.addColorStop(0, `rgba(244,217,154,${0.35+0.3*(State.light/100)})`);
+  pg.addColorStop(1,'rgba(244,217,154,0)');
+  sctx.fillStyle=pg;
+  sctx.beginPath(); sctx.arc(0,-14,glowR,0,Math.PI*2); sctx.fill();
+  // simple cloaked figure silhouette
+  sctx.fillStyle='#0a0d18';
+  sctx.beginPath();
+  sctx.moveTo(-10,4); sctx.quadraticCurveTo(-14,-22,0,-30);
+  sctx.quadraticCurveTo(14,-22,10,4);
+  sctx.closePath(); sctx.fill();
+  sctx.beginPath(); sctx.arc(0,-30,7,0,Math.PI*2); sctx.fill();
+  sctx.restore();
+}
+
+function drawFX(){
+  fctx.clearRect(0,0,W,H);
+  spawnAmbient();
+  particles.forEach(p=>{
+    p.x+=p.vx; p.y+=p.vy; p.life-=p.decay;
+    if(p.hue==='burstgold' || p.hue==='gold'){
+      fctx.fillStyle = `rgba(244,217,154,${Math.max(0,p.life)})`;
+    } else {
+      fctx.fillStyle = `rgba(139,150,184,${Math.max(0,p.life*0.6)})`;
+    }
+    fctx.beginPath(); fctx.arc(p.x,p.y,p.r,0,Math.PI*2); fctx.fill();
+  });
+  particles = particles.filter(p=>p.life>0 && p.y>-20);
+}
+
+/* ---------------- GAME LOOP ---------------- */
+let lastT=performance.now();
+function loop(t){
+  const dt = Math.min(40, t-lastT); lastT=t;
+  if(!State.ended && !anyPanelActive()){
+    update(dt);
+  }
+  drawScene();
+  drawFX();
+  requestAnimationFrame(loop);
+}
+function anyPanelActive(){
+  return !!document.querySelector('.panel.active');
+}
+
+function update(dt){
+  // movement
+  let dir = 0;
+  if(keys['arrowleft']||keys['a']) dir = -1;
+  if(keys['arrowright']||keys['d']) dir = 1;
+  if(touchDir) dir = touchDir;
+  player.vx = dir*0.00035*dt;
+  if(dir) player.facing = dir;
+  State.x = Math.min(0.97, Math.max(0.02, State.x + player.vx));
+  player.x = State.x;
+
+  // passive light drain — scales with day (less daylight available each day)
+  const drainRate = 0.0014 * (1 + (State.day-1)*0.22) * dt;
+  State.light = Math.max(0, State.light - drainRate);
+  updateLightUI();
+
+  // orb collection
+  orbs.forEach(o=>{
+    if(o.collected) return;
+    const d = Math.abs(o.x - State.x);
+    if(d < 0.018){
+      o.collected = true;
+      State.light = Math.min(100, State.light + 9);
+      spawnBurst(o.x*W, o.y*H, 'burstgold', 18);
+      if(!State.achievements.has('first_light')) unlockAchievement('first_light');
+      updateLightUI();
+    }
+  });
+
+  // dark gate trigger
+  if(!darkGate.triggered && Math.abs(State.x - darkGate.x) < 0.02){
+    darkGate.triggered = true;
+    openCipherRoom();
+  }
+
+  // track whether this day ever hit true darkness, for the "Unbroken" achievement
+  if(State.light <= 0.5) update._hitDark = true;
+
+  // low light warning
+  if(State.light < 20 && !update._warned){
+    update._warned = true;
+    adaSay(adaRandom(AdaLines.lowLight));
+  }
+  if(State.light >= 20) update._warned = false;
+
+  // death by darkness
+  if(State.light <= 0 && !State.ended){
+    triggerEnding('dark');
+  }
+}
+
+function updateLightUI(){
+  $('#lightFill').style.width = State.light+'%';
+}
+
+/* ---------------- CIPHER ROOM FLOW ---------------- */
+let currentCipher = null;
+function openCipherRoom(){
+  currentCipher = buildCipherForDay(State.day);
+  $('#cipherDay').textContent = `Memory Chamber — Day ${State.day}`;
+  $('#cipherCrypt').textContent = currentCipher.crypt.split('').join(' ');
+  $('#cipher-input').value='';
+  $('#cipherFeedback').textContent='';
+  $('#cipherFeedback').className='cipher-feedback';
+  buildWheels();
+  openPanel('panel-cipher');
+  setTimeout(()=> $('#cipher-input').focus(), 300);
+}
+function buildWheels(){
+  const row = $('#wheelRow'); row.innerHTML='';
+  const letters = ['A','D','A','E','N','I','G','M']; // decorative Enigma wheel glyphs
+  letters.slice(0,6).forEach((l,i)=>{
+    const w = document.createElement('div');
+    w.className='wheel'; w.textContent=l;
+    w.style.animation = `none`;
+    w.onclick = ()=>{ w.textContent = String.fromCharCode(65+Math.floor(Math.random()*26)); spawnBurst(0,0,'gold',0); };
+    row.appendChild(w);
+  });
+}
+$('#btnSubmitCipher').onclick = ()=>{
+  const val = $('#cipher-input').value.trim().toUpperCase();
+  const fb = $('#cipherFeedback');
+  if(val === currentCipher.plain){
+    fb.textContent = 'Decoded. The dark gives something back.';
+    fb.className='cipher-feedback good';
+    State.ciphersSolved++;
+    if(!State.achievements.has('codebreaker')) unlockAchievement('codebreaker');
+    setTimeout(()=>{
+      closePanel('panel-cipher');
+      revealMemoryFragment();
+    }, 900);
+  } else {
+    fb.textContent = 'Not yet. The wheels turn again.';
+    fb.className='cipher-feedback bad';
+  }
+};
+$('#btnCipherHint').onclick = ()=>{
+  State.light = Math.max(0, State.light - 6);
+  updateLightUI();
+  $('#cipherFeedback').textContent = AdaLines.cipherHint(currentCipher);
+  $('#cipherFeedback').className='cipher-feedback good';
+};
+
+/* ---------------- MEMORY FRAGMENTS ---------------- */
+function revealMemoryFragment(){
+  const idx = State.fragmentsFound % FRAGMENTS.length;
+  $('#fragNum').textContent = (State.fragmentsFound+1)+' / '+State.totalFragments;
+  $('#fragText').textContent = '"'+FRAGMENTS[idx]+'"';
+  openPanel('panel-memory');
+  State.fragmentsFound++;
+  spawnBurst(W/2,H/2,'gold',30);
+  if(State.fragmentsFound>=3 && !State.achievements.has('keeper')) unlockAchievement('keeper');
+  if(State.fragmentsFound>=State.totalFragments && !State.achievements.has('all_memory')) unlockAchievement('all_memory');
+  setTimeout(()=> adaSay(adaRandom(AdaLines.fragmentFound)), 600);
+}
+$('#btnFragClose').onclick = ()=>{
+  closePanel('panel-memory');
+  advanceDay();
+};
+
+/* ---------------- DAY PROGRESSION ---------------- */
+function advanceDay(){
+  if(!update._hitDark && !State.achievements.has('no_darkness')){
+    unlockAchievement('no_darkness');
+  }
+  update._hitDark = false;
+  adaSay(AdaLines.daySummary(State.light));
+  setTimeout(()=>{
+    if(State.day >= TOTAL_DAYS){
+      triggerEnding(State.light>55?'light':State.light>20?'balance':'dim');
+      return;
+    }
+    State.day++;
+    if(State.day === TOTAL_DAYS && !State.achievements.has('solstice')) unlockAchievement('solstice');
+    State.x = 0.1; player.x=0.1;
+    darkGate.triggered = false;
+    darkGate.x = 0.85 + Math.random()*0.1;
+    State.light = Math.min(100, State.light + 18); // small respite each new day
+    generateOrbsForDay(State.day);
+    $('#dayNum').textContent = State.day;
+    $('#hintText').textContent = dayHint(State.day);
+    updateLightUI();
+    autoSave();
+  }, 2600);
+}
+function dayHint(day){
+  const hints = [
+    "Walk into the gold to gather light. Darkness hides memory — and a question.",
+    "Fewer orbs remain today. Spend your light wisely.",
+    "The sun rises lower each day. Ada feels it too.",
+    "Halfway. The wheels in the dark are growing harder to turn.",
+    "Almost no daylight left to find. Move carefully.",
+    "Tomorrow the sun may not rise at all.",
+    "This is the last light there will ever be. Make it count."
+  ];
+  return hints[Math.min(day-1, hints.length-1)];
+}
+
+/* ---------------- ENDINGS ---------------- */
+function triggerEnding(kind){
+  State.ended = true;
+  const endings = {
+    light: {
+      title:"The Sun Remembers Its Name",
+      text:"You carried more light than the dark could take. On the seventh day the sun does not rise — but it doesn't need to. Ada keeps the last warmth running quietly, a small machine humming a memory of solstice, for as long as anyone is left to notice. The world doesn't end. It just changes its name to 'after'."
+    },
+    balance: {
+      title:"An Even Trade",
+      text:"You kept just enough light, and lost just enough to the dark, that the two finally agree to share the sky. Ada says this was always the only honest ending: not victory, not loss. A balance, the way Turing meant it — not a code unbroken, but a code understood."
+    },
+    dim: {
+      title:"What the Dark Kept",
+      text:"You made it to the seventh day on fumes. The sun sets and does not return, but you carry every memory fragment you found, and somewhere in the dark, Ada is still counting the days, just in case the dark was wrong about forever."
+    },
+    dark: {
+      title:"The Last Candle",
+      text:"Your light ran out before the seventh day. The story doesn't stop here — Ada keeps narrating, alone, into a dark that no longer has anyone to answer it. Some endings are quiet because there was no other way to tell them."
+    }
+  };
+  const e = endings[kind] || endings.dim;
+  $('#endTitle').textContent = e.title;
+  $('#endText').textContent = e.text;
+  openPanel('panel-end');
+  clearSave();
+}
+
+/* ---------------- ACHIEVEMENTS ---------------- */
+function unlockAchievement(id){
+  if(State.achievements.has(id)) return;
+  State.achievements.add(id);
+  const a = ACHIEVEMENTS.find(x=>x.id===id);
+  showToast('Achievement unlocked — '+a.name);
+  $('#achCount').textContent = State.achievements.size+' / '+ACHIEVEMENTS.length+' unlocked';
+}
+function showToast(msg){
+  const t=$('#toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(()=>t.classList.remove('show'), 3200);
+}
+
+/* ---------------- PANEL HELPERS ---------------- */
+function openPanel(id){ $('#'+id).classList.add('active'); }
+function closePanel(id){ $('#'+id).classList.remove('active'); }
+$all('[data-close]').forEach(b=> b.onclick = ()=> closePanel(b.dataset.close));
+
+/* ---------------- SAVE / LOAD ---------------- */
+function autoSave(){
+  const payload = {
+    day: State.day, light: State.light, fragmentsFound: State.fragmentsFound,
+    achievements: Array.from(State.achievements)
+  };
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(payload)); }catch(e){}
+}
+function clearSave(){ try{ localStorage.removeItem(STORAGE_KEY); }catch(e){} }
+function loadSave(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return null;
+    return JSON.parse(raw);
+  }catch(e){ return null; }
+}
+
+/* ---------------- UI WIRING ---------------- */
+function startGame(fromSave){
+  closePanel('panel-title');
+  if(fromSave){
+    State.day = fromSave.day; State.light = fromSave.light;
+    State.fragmentsFound = fromSave.fragmentsFound||0;
+    (fromSave.achievements||[]).forEach(a=>State.achievements.add(a));
+  } else {
+    State.day=1; State.light=100; State.fragmentsFound=0;
+    State.achievements = new Set();
+  }
+  $('#dayNum').textContent = State.day;
+  $('#hintText').textContent = dayHint(State.day);
+  $('#achCount').textContent = State.achievements.size+' / '+ACHIEVEMENTS.length+' unlocked';
+  updateLightUI();
+  generateOrbsForDay(State.day);
+  darkGate.x = 0.85+Math.random()*0.1; darkGate.triggered=false;
+  State.x=0.18; player.x=0.18; State.ended=false;
+  setTimeout(()=> adaSay(adaRandom(AdaLines.greet).replace('{day}', State.day)), 1000);
+}
+
+$('#btnNewGame').onclick = ()=> startGame(null);
+$('#btnContinue').onclick = ()=>{
+  const s = loadSave();
+  if(s) startGame(s);
+};
+$('#btnAbout').onclick = ()=> openPanel('panel-about');
+$('#btnMenu').onclick = ()=> openPanel('panel-menu');
+$('#btnResume').onclick = ()=> closePanel('panel-menu');
+$('#btnSave').onclick = ()=>{ autoSave(); showToast('Light saved.'); };
+$('#btnRestart').onclick = ()=>{
+  closePanel('panel-menu'); clearSave(); startGame(null);
+};
+$('#btnAchievements').onclick = ()=>{
+  const list = ACHIEVEMENTS.map(a=> (State.achievements.has(a.id)?'✦ ':'· ')+a.name+' — '+a.desc).join('\n');
+  alert('Achievements\n\n'+list);
+};
+$('#btnPlayAgain').onclick = ()=>{
+  closePanel('panel-end'); clearSave(); openPanel('panel-title');
+};
+
+$('#btnAda').onclick = ()=> adaSay(adaRandom(AdaLines.idle));
+$('#btnAccess').onclick = ()=>{
+  State.accessMode = !State.accessMode;
+  document.body.classList.toggle('access-mode', State.accessMode);
+  showToast(State.accessMode? 'Accessibility mode on':'Accessibility mode off');
+};
+
+// periodically let Ada speak ambient lines
+setInterval(()=>{
+  if(!State.ended && !anyPanelActive() && Math.random()<0.5){
+    adaSay(adaRandom(AdaLines.idle));
+  }
+}, 26000);
+
+// init continue button state
+(function initContinue(){
+  const s = loadSave();
+  if(s){ $('#continueInfo').textContent = `Day ${s.day} · ${Math.round(s.light)}% light`; }
+})();
+
+// respect OS reduced motion
+if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  document.body.classList.add('reduce-motion');
+}
+
+requestAnimationFrame(loop);
+
+/* =========================================================
+   GEMINI API INTEGRATION NOTES (for production deployment)
+   ---------------------------------------------------------
+   To replace the local AdaLines simulation with real Gemini-powered
+   dialogue, swap adaSay()'s callers for an async function like:
+
+   async function adaAsk(promptContext){
+     const res = await fetch('/api/ada', {
+       method:'POST',
+       headers:{'Content-Type':'application/json'},
+       body: JSON.stringify({
+         day: State.day, light: State.light,
+         fragmentsFound: State.fragmentsFound,
+         context: promptContext
+       })
+     });
+     const data = await res.json();
+     adaSay(data.text);
+   }
+
+   Then on a small Node/Vercel serverless function (/api/ada.js):
+
+   export default async function handler(req, res){
+     const { day, light, fragmentsFound, context } = req.body;
+     const r = await fetch(
+       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
+       { method:'POST', headers:{'Content-Type':'application/json'},
+         body: JSON.stringify({ contents:[{ parts:[{ text:
+           `You are Ada, an AI companion in a solstice-themed puzzle game. ` +
+           `Day ${day} of 7, player light ${light}%, ${fragmentsFound} memories found. ` +
+           `Context: ${context}. Respond in 1-2 emotionally resonant sentences, ` +
+           `referencing Alan Turing's work and the fading sun where natural. ` +
+           `Never break character.`
+         }]}]})
+       });
+     const json = await r.json();
+     const text = json.candidates?.[0]?.content?.parts?.[0]?.text || "...";
+     res.status(200).json({ text });
+   }
+
+   Keep GEMINI_API_KEY only on the server (Vercel env var) — never expose it
+   client-side. This file's local AdaLines object mirrors the same tone so
+   gameplay is identical whether running offline or fully AI-connected.
+   ========================================================= */
+
+})();
+</script>
+</body>
+</html>
